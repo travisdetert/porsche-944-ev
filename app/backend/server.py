@@ -304,11 +304,14 @@ CREATE TABLE IF NOT EXISTS samples(
   id INTEGER PRIMARY KEY AUTOINCREMENT, trip_id INTEGER,
   t REAL, speed REAL, power REAL, soc REAL, motor REAL, inv REAL, lat REAL, lon REAL);
 """)
-# migrate older DBs: add the BMS / Wh-per-mile sample columns if missing
+# migrate older DBs: add the BMS / Wh-per-mile sample columns if missing.
+# Column names are a fixed literal allowlist (no external input); SQL identifiers can't be
+# parameterized, so we format — and assert the identifier is a plain word as defense-in-depth.
 _cols = {r[1] for r in DB.execute("PRAGMA table_info(samples)")}
 for _c in ("cell_min", "cell_max", "cell_delta", "cell_tmax", "wh_mi"):
+    assert _c.isidentifier(), "unexpected column name"          # trusted, but verify
     if _c not in _cols:
-        DB.execute("ALTER TABLE samples ADD COLUMN %s REAL" % _c)
+        DB.execute("ALTER TABLE samples ADD COLUMN %s REAL" % _c)   # nosemgrep: identifier from fixed allowlist, DDL can't bind params
 DB.commit()
 LAST_LOG_T = time.time()
 CURRENT_TRIP = None
