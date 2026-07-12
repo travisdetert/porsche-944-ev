@@ -30,7 +30,22 @@ with open(MODES_FILE) as f:
     MODES = json.load(f)["modes"]
 
 # Simulated car conditions you can flip between to see the UI react.
-SCENARIOS = ["CITY", "HIGHWAY", "CHARGING", "HOT DAY", "LOW BATTERY", "FAULT"]
+CONDITIONS = ["CITY", "HIGHWAY", "CHARGING", "HOT DAY", "LOW BATTERY"]
+
+# Realistic VCU/BMS faults for THIS build (used Leaf pack, air-cooled, ZombieVerter over CAN).
+# Each maps to the real ZombieVerter `lasterr` code + a driver-facing chip, and injects its own
+# physics so the dash reacts honestly (power cut, derate, iso drop, contactor open, hot/high cell).
+# Ordered by how often it actually bites — comms/resolver and BMS limits are the daily reality;
+# OVERCURRENT is the hardware backstop (a desat trip), usually a SYMPTOM, not the everyday fault.
+FAULTS = {
+    "CAN TIMEOUT":    {"code": "CANTIMEOUT",  "warn": "CAN TIMEOUT — inverter comms lost"},
+    "ISOLATION":      {"code": "ISOLATION",   "warn": "ISOLATION FAULT — HV leak to chassis"},
+    "PRECHARGE FAIL": {"code": "PRECHARGE",   "warn": "PRECHARGE FAILED — check resistor/contactor"},
+    "INVERTER O/T":   {"code": "TMPHSMAX",    "warn": "INVERTER OVER-TEMP — derating"},
+    "CELL OVER-V":    {"code": "OVERVOLTAGE", "warn": "CELL OVER-VOLTAGE — regen/charge cut"},
+    "OVERCURRENT":    {"code": "OVERCURRENT", "warn": "OVERCURRENT — desat trip (backstop)"},
+}
+SCENARIOS = CONDITIONS + list(FAULTS)
 STATE = {"mode": "NORMAL", "scenario": "CITY", "soc": 78.0, "t0": time.time(),
          "route_d": 0.0, "last_t": time.time(), "regen_kwh": 0.0, "kwh_throughput": 0.0}
 
@@ -106,6 +121,7 @@ class MockCan:
     def read(self):
         sc, t = STATE["scenario"], time.time() - STATE["t0"]
         warnings, charging = [], (sc == "CHARGING")
+        flt = FAULTS.get(sc)          # active fault (or None); drives code + chip + physics below
         cap = MODES[STATE["mode"]]["power_cap_kw"]
         now = time.time()
         dt = max(0.0, min(2.0, now - STATE["last_t"]))
@@ -122,14 +138,24 @@ class MockCan:
                 speed = max(0.0, 22 + 22 * math.sin(t / 8) + 8 * math.sin(t / 2))
             else:
                 speed = max(0.0, 42 + 30 * math.sin(t / 12))
+            if flt and flt["code"] == "PRECHARGE":
+                speed = 0.0                              # contactors never closed — it can't move
             kw = max(-40.0, min(cap, speed * 0.40 + 24 * math.sin(t / 3.5)))   # downswing → regen
-            if sc == "FAULT":
-                kw = min(kw, 18)
-                warnings.append("BMS FAULT — reduced power")
+            if flt:
+                code = flt["code"]
+                if code in ("CANTIMEOUT", "ISOLATION", "PRECHARGE", "OVERCURRENT"):
+                    kw = 0.0                             # torque cut — motor coasts, no HV drive/regen
+                elif code == "TMPHSMAX":
+                    kw = max(-40.0, min(kw, cap * 0.35))  # hard thermal derate
+                elif code == "OVERVOLTAGE":
+                    kw = max(kw, 0.0)                    # regen/charge cut — no current into a full cell
             STATE["soc"] = max(2.0, min(100.0, STATE["soc"] - kw * 0.00008))
-            status = "Driving" if speed > 1 else "Ready"
-            vcu = "Fault" if sc == "FAULT" else ("Run" if speed > 1 else "Ready")
-            gear = "D" if speed > 1 else "N"
+            status = "Fault" if flt else ("Driving" if speed > 1 else "Ready")
+            if flt:
+                vcu = "PchFail" if flt["code"] == "PRECHARGE" else "Fault"
+            else:
+                vcu = "Run" if speed > 1 else "Ready"
+            gear = "D" if (speed > 1 and not flt) else "N"
             charge_kw = 0.0
 
         if sc == "LOW BATTERY":
@@ -154,13 +180,15 @@ class MockCan:
             if i == weak:
                 off -= spread * 0.9
             cells.append(round(cell_avg_base + off, 3))
+        if flt and flt["code"] == "OVERVOLTAGE":
+            cells[3] = 4.21                              # one cell pinned at the BMS ceiling
         cmin, cmax = min(cells), max(cells)
         cavg, cdelta = sum(cells) / len(cells), cmax - cmin
 
         # --- temps / thermal ---
         amb = 22 + (15 if sc == "HOT DAY" else 0)
         motor_c = 40 + abs(kw) * 0.25 + (35 if sc == "HOT DAY" else 0)
-        inv_c = 38 + abs(kw) * 0.20 + (40 if sc == "HOT DAY" else 0)
+        inv_c = 38 + abs(kw) * 0.20 + (40 if sc == "HOT DAY" else 0) + (55 if (flt and flt["code"] == "TMPHSMAX") else 0)
         cell_t_avg = amb + abs(kw) * 0.10 + (4 if charging else 0)
         cell_t_min, cell_t_max = cell_t_avg - 1.5, cell_t_avg + 3.5 + abs(pack_a) / 200.0
         rad_fan = max(0.0, min(100.0, (max(motor_c, inv_c) - 45) * 4))
@@ -170,8 +198,8 @@ class MockCan:
         soh = 92.5
         dcl_a = round(400 * min(1.0, soc / 12.0) * (1 - max(0.0, cell_t_max - 45) / 40.0))
         ccl_a = 0 if soc >= 100 else round(125 * (1 - soc / 100.0) * (1 - max(0.0, cell_t_max - 40) / 40.0))
-        iso_kohm = 80 if sc == "FAULT" else round(900 - soc * 1.5 + 60 * math.sin(t / 30))
-        contactor = "Open" if sc == "FAULT" else "Closed"
+        iso_kohm = 40 if (flt and flt["code"] == "ISOLATION") else round(900 - soc * 1.5 + 60 * math.sin(t / 30))
+        contactor = "Open" if (flt and flt["code"] in ("ISOLATION", "PRECHARGE", "OVERCURRENT")) else "Closed"
         dcdc_v = round(13.9 - (0.4 if (speed > 1 or charging) else 0.1) - 0.01 * abs(kw), 1)
         aux_a = round(9 + (12 if speed > 1 else 0) + (6 if charging else 0))
 
@@ -187,24 +215,29 @@ class MockCan:
         range_mi = round(soc / 100 * 74 * 0.9 / 0.30)
         ttf = round((100 - soc) / 100 * 74 / max(charge_kw, 0.1) * 60) if charging else None
 
-        # --- warnings ---
+        # --- warnings: the active fault's own chip + physics-driven thresholds ---
+        # (a fault that already injects the physics for a threshold suppresses the generic
+        #  chip so you see one clear line, not a near-duplicate.)
+        if flt:
+            warnings.append(flt["warn"])
+        code = flt["code"] if flt else None
         if soc <= 10:
             warnings.append("LOW BATTERY")
-        if inv_c >= 78:
+        if inv_c >= 78 and code != "TMPHSMAX":
             warnings.append("INVERTER HOT — derating")
         if motor_c >= 95:
             warnings.append("MOTOR HOT")
-        if cdelta >= 0.12:
+        if cdelta >= 0.12 and code != "OVERVOLTAGE":
             warnings.append("CELL IMBALANCE")
         if cell_t_max >= 50:
             warnings.append("PACK HOT")
-        if iso_kohm < 100:
+        if iso_kohm < 100 and code != "ISOLATION":
             warnings.append("ISOLATION FAULT")
 
         return {
             "mode": STATE["mode"], "scenario": sc, "status": status, "charging": charging,
             "warnings": warnings, "vcu_state": vcu, "gear": gear,
-            "vcu_fault": ("OVERCURRENT" if sc == "FAULT" else "none"), "fw": "ZV 5.24.R",
+            "vcu_fault": (flt["code"] if flt else "none"), "fw": "ZV 5.24.R",
             # powertrain
             "speed_mph": round(speed), "power_kw": round(kw, 1),
             "drive_kw": round(drive_kw, 1), "regen_kw": round(regen_kw, 1),
@@ -271,11 +304,14 @@ CREATE TABLE IF NOT EXISTS samples(
   id INTEGER PRIMARY KEY AUTOINCREMENT, trip_id INTEGER,
   t REAL, speed REAL, power REAL, soc REAL, motor REAL, inv REAL, lat REAL, lon REAL);
 """)
-# migrate older DBs: add the BMS / Wh-per-mile sample columns if missing
+# migrate older DBs: add the BMS / Wh-per-mile sample columns if missing.
+# Column names are a fixed literal allowlist (no external input); SQL identifiers can't be
+# parameterized, so we format — and assert the identifier is a plain word as defense-in-depth.
 _cols = {r[1] for r in DB.execute("PRAGMA table_info(samples)")}
 for _c in ("cell_min", "cell_max", "cell_delta", "cell_tmax", "wh_mi"):
+    assert _c.isidentifier(), "unexpected column name"          # trusted, but verify
     if _c not in _cols:
-        DB.execute("ALTER TABLE samples ADD COLUMN %s REAL" % _c)
+        DB.execute("ALTER TABLE samples ADD COLUMN %s REAL" % _c)   # nosemgrep: identifier from fixed allowlist, DDL can't bind params
 DB.commit()
 LAST_LOG_T = time.time()
 CURRENT_TRIP = None
@@ -353,7 +389,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
+        if urlparse(self.path).path in ("/", "/index.html"):   # ignore query (e.g. ?still= capture flag)
             try:
                 with open(os.path.join(FRONTEND, "index.html"), "rb") as f:
                     self._send(200, f.read(), "text/html; charset=utf-8")

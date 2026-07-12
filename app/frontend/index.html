@@ -521,6 +521,7 @@ async function loadPlan() {
     + '<span style="font-size:13px;color:#eee">' + t.title + '</span>'
     + (t.gate ? '<span style="font-size:10px;color:#9aa;border:1px solid #333;border-radius:5px;padding:0 5px;white-space:nowrap">' + t.gate + '</span>' : '')
     + '</div>'
+    + (t.card ? '<img src="/api/svg?dir=images&name=' + t.card + '" alt="" loading="lazy" style="width:100%;max-height:92px;object-fit:contain;border-radius:6px;margin:6px 0;background:#0e1014">' : '')
     + '<div style="display:flex;gap:10px;margin-top:5px;font-size:11px;align-items:center;flex-wrap:wrap">'
     + '<span style="color:#9ac4e0">⏱ ' + (t.time||'—') + '</span>'
     + '<span style="color:#9be29b">💲 ' + (t.cost||'—') + '</span>'
@@ -884,6 +885,10 @@ buildModes(); buildScenarios(); buildParams(); loadParts(); loadPlan(); tick(); 
 
   const gh = document.getElementById('ghost'); if (gh) gh.oninput = e => { ghostOpacity = e.target.value / 100; ghostMats.forEach(m => m.opacity = ghostOpacity); };
   const sp = document.getElementById('spinL'); if (sp) sp.onclick = () => spin = !spin;
+  // Capture flag: ?still=<radians> freezes the idle auto-spin at a fixed yaw so the
+  // screenshot harness (scripts/screenshots.py) gets identical framing every run.
+  const _still = new URLSearchParams(location.search).get('still');
+  if (_still !== null) { spin = false; world.rotation.y = parseFloat(_still) || 0; }
   const am = document.getElementById('alignModel'); if (am) am.onclick = () => { yaw = (yaw + 90) % 360; applyYaw(); };
   const resize = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; rnd.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
   window.layoutResize = resize; window.addEventListener('resize', resize); resize();

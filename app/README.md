@@ -14,10 +14,28 @@ any phone on the car's WiFi opens the same URL. Design: `../docs/control-compute
 python3 app/backend/server.py      # then open http://localhost:8080
 ```
 Pure stdlib. Three tabs:
+
+## Screenshots
+Canonical, regenerated with one command (`scripts/screenshots.py` drives the app's own
+frontend in headless Chromium — see `scripts/requirements-screenshots.txt`):
+
+| DRIVE | DASH | PLAN |
+|---|---|---|
+| ![DRIVE](../docs/screenshots/drive-map.png) | ![DASH](../docs/screenshots/dash-cluster.png) | ![PLAN](../docs/screenshots/build-plan.png) |
+
+**CAR — the 3D twin:** [hero](../docs/screenshots/car-hero.png) · [digital twin](../docs/screenshots/car-digital-twin.png) ·
+[hood open](../docs/screenshots/car-hood.png) · [stripped](../docs/screenshots/car-stripped.png) ·
+[driveline](../docs/screenshots/car-driveline.png) · [driveline x-ray](../docs/screenshots/car-driveline-xray.png)
+
 - **DRIVE** — live telemetry + a map where the marker **drives a mock GPS route paced by speed**
-  (it stops when charging) + drive-mode buttons + a **"Simulate car condition"** row: flip between
-  **CITY / HIGHWAY / CHARGING / HOT DAY / LOW BATTERY / FAULT** and watch the dashboard react
-  (charging icon, derate + hot warnings, low-battery chip, fault power cut).
+  (it stops when charging) + drive-mode buttons + a **"Simulate car condition"** row. The **conditions**
+  — **CITY / HIGHWAY / CHARGING / HOT DAY / LOW BATTERY** — drive the dash (charging icon, derate + hot
+  warnings, low-battery chip). The **faults** are the ones that actually bite this build (Leaf pack,
+  air-cooled, ZombieVerter over CAN), each firing its real ZombieVerter `lasterr` code + chip + physics:
+  **CAN TIMEOUT** (comms lost → torque cut), **ISOLATION** (HV leak → iso drops, contactors open),
+  **PRECHARGE FAIL** (never closed → can't move, `PchFail`), **INVERTER O/T** (heatsink over-temp →
+  derate), **CELL OVER-V** (a cell at the ceiling → regen/charge cut), **OVERCURRENT** (the desat
+  hardware backstop — a symptom, not the everyday fault). Watch each react.
 - **TUNE** — live **sliders** for the VCU params (max torque/current, regen, throttle deadband +
   curve, ramp, creep, speed limit). **Bounded** — out-of-range values clamp; the VCU clamps again.
 - **TRIPS** — **canvas graphs** (no chart library) of speed, power (negative = regen/charge),
