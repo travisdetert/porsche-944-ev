@@ -15,9 +15,14 @@ python3 app/backend/server.py      # then open http://localhost:8080
 ```
 Pure stdlib. Three tabs:
 - **DRIVE** — live telemetry + a map where the marker **drives a mock GPS route paced by speed**
-  (it stops when charging) + drive-mode buttons + a **"Simulate car condition"** row: flip between
-  **CITY / HIGHWAY / CHARGING / HOT DAY / LOW BATTERY / FAULT** and watch the dashboard react
-  (charging icon, derate + hot warnings, low-battery chip, fault power cut).
+  (it stops when charging) + drive-mode buttons + a **"Simulate car condition"** row. The **conditions**
+  — **CITY / HIGHWAY / CHARGING / HOT DAY / LOW BATTERY** — drive the dash (charging icon, derate + hot
+  warnings, low-battery chip). The **faults** are the ones that actually bite this build (Leaf pack,
+  air-cooled, ZombieVerter over CAN), each firing its real ZombieVerter `lasterr` code + chip + physics:
+  **CAN TIMEOUT** (comms lost → torque cut), **ISOLATION** (HV leak → iso drops, contactors open),
+  **PRECHARGE FAIL** (never closed → can't move, `PchFail`), **INVERTER O/T** (heatsink over-temp →
+  derate), **CELL OVER-V** (a cell at the ceiling → regen/charge cut), **OVERCURRENT** (the desat
+  hardware backstop — a symptom, not the everyday fault). Watch each react.
 - **TUNE** — live **sliders** for the VCU params (max torque/current, regen, throttle deadband +
   curve, ramp, creep, speed limit). **Bounded** — out-of-range values clamp; the VCU clamps again.
 - **TRIPS** — **canvas graphs** (no chart library) of speed, power (negative = regen/charge),
