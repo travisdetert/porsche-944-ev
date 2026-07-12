@@ -29,3 +29,6 @@ app/frontend/models/*.zip
 videos/
 *.mov
 *.mp4
+
+# Screenshot harness virtualenv (recreate with scripts/requirements-screenshots.txt)
+.venv-screenshots/

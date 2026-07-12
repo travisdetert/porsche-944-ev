@@ -1,0 +1,8 @@
+# Dev-only: the canonical screenshot harness (scripts/screenshots.py).
+# The app itself needs NOTHING (pure stdlib) — this is just for regenerating docs images.
+#
+#   python3 -m venv .venv-screenshots
+#   .venv-screenshots/bin/pip install -r scripts/requirements-screenshots.txt
+#   .venv-screenshots/bin/playwright install chromium
+#   .venv-screenshots/bin/python scripts/screenshots.py
+playwright>=1.40

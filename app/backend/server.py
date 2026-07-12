@@ -389,7 +389,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
+        if urlparse(self.path).path in ("/", "/index.html"):   # ignore query (e.g. ?still= capture flag)
             try:
                 with open(os.path.join(FRONTEND, "index.html"), "rb") as f:
                     self._send(200, f.read(), "text/html; charset=utf-8")

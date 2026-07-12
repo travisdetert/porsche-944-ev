@@ -885,6 +885,10 @@ buildModes(); buildScenarios(); buildParams(); loadParts(); loadPlan(); tick(); 
 
   const gh = document.getElementById('ghost'); if (gh) gh.oninput = e => { ghostOpacity = e.target.value / 100; ghostMats.forEach(m => m.opacity = ghostOpacity); };
   const sp = document.getElementById('spinL'); if (sp) sp.onclick = () => spin = !spin;
+  // Capture flag: ?still=<radians> freezes the idle auto-spin at a fixed yaw so the
+  // screenshot harness (scripts/screenshots.py) gets identical framing every run.
+  const _still = new URLSearchParams(location.search).get('still');
+  if (_still !== null) { spin = false; world.rotation.y = parseFloat(_still) || 0; }
   const am = document.getElementById('alignModel'); if (am) am.onclick = () => { yaw = (yaw + 90) % 360; applyYaw(); };
   const resize = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; rnd.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
   window.layoutResize = resize; window.addEventListener('resize', resize); resize();
