@@ -5,8 +5,8 @@
 -->
 # 944 EV Conversion — Charter
 
-**Status:** Building (planned end-to-end; teardown active)
-**Updated:** 2026-06-27
+**Status:** Building — planning/tooling complete, teardown active, first parts identified
+**Updated:** 2026-07-04
 
 > ✅ **Prices verified against 2026 vendor pages** (deep-research pass, June 2026).
 > Figures marked _(unverified)_ are sourced leads that didn't clear the fact-check.
@@ -103,16 +103,19 @@ v1 is done when all of these are true:
 - [ ] Build documented well enough to fault-find from a fresh look (README/wiring diagram)
 
 ## Now / Next
-- **Now:** Leaf path committed; **Stage 1 is a realistic ~5-month build** (~20–30 hrs/wk) —
-  see `docs/stage1-plan.md`. Expected: drives ~late Nov/Dec 2026, registered ~Dec–Jan.
-  (4-week "sprint" is the best-case floor, not the plan.)
-- **Next — Phase 1 (plan & source, ~4 wks):** follow `docs/phase1-donor-hunt.md` +
-  `docs/hv-bom.md`; full procedure in `docs/build-guide.md`. **Read `SECURITY.md` first.**
-  1. Hunt the **right Leaf donor** (LeafSpy SOH check; one that already runs cuts debug later).
-  2. Finalize + quote the **EM57 adapter** at 2 shops; line up a backup.
-  3. Batch-order **ZombieVerter + HV bits + small parts** (the re-order cycle is the hidden tax).
-- **Then (Stage 2):** build the **Tesla 14S1P / 74 kWh** pack and swap the battery for 150 mi.
-- **Later:** CCS DC fast charging; range/efficiency tuning; interior gauges/telemetry.
+- **Now:** The **digital-twin head-unit app is built** (`app/` — live telemetry, DATA/DASH/CAR
+  3D twin, PLAN board + BOM/DIAGRAMS viewers, driving GAME, and the **ZombieVerter VCU module**).
+  **PF1 resolved → Gen-2 (2018+ ZE1, 40 kWh) donor.** Sourcing is now **piecemeal**: a
+  **2022 EM57 motor+inverter, 25k mi, $921 identified** (not yet bought). Teardown (#8) active.
+- **Next (do now):**
+  1. **Pull the engine + weigh the stripped car** (#8) — turns every estimate into a measured number.
+  2. **Buy the motor+inverter** (confirm inverter incl. + return window); **start the 40 kWh pack
+     hunt** (SOH > 85%, brings the LBC + junction box).
+  3. **Quote the adapter** (2 shops, PF3) + get **HV safety gear** (PF4).
+- **Budget:** MVP ≈ **$6.5–9k** realistic; **+ ~$1–2.6k recommission** (it's been sitting — tires,
+  brakes, fluids). Full roll-up: `steps/cost-summary.md`. **Read `SECURITY.md` before HV.**
+- **Then (Stage 2):** Tesla 14S1P / **74 kWh** pack → ~150 mi. **Later:** CCS DCFC (ADR-0015),
+  **Toxic Green finish** (ADR-0017), efficiency tuning.
 
 ## Open questions
 - Fab comfort level (machining the EM57 adapter, self-integrating the inverter wiring)?
